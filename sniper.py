@@ -16,8 +16,8 @@ import config
 
 BASE = "https://www.vinted.fr"
 API = BASE + "/api/v2/catalog/items"
-TOKEN = "9207713945:AAEob5u2gQRIZ664DI8qifoUfnu35K-Ar4c"
-CHAT = "8097845584"
+TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+CHAT = os.environ.get("TELEGRAM_CHAT_ID", "")
 PROXY = os.environ.get("PROXY_URL") or None
 STATE_FILE = Path(os.environ.get("STATE_FILE", "state/seen.json"))
 RUN_SECONDS = int(os.environ.get("RUN_SECONDS", "240"))
@@ -79,7 +79,7 @@ def fetch(s, query):
         "status_ids": config.STATUS_IDS,
     }
     r = s.get(API, params=params, timeout=25)
-    if r.status_code == 401:  # cookie expiré -> on le renouvelle une fois
+    if r.status_code == 401:
         s.get(BASE + "/", timeout=25)
         r = s.get(API, params=params, timeout=25)
     if r.status_code in (401, 403, 429):
@@ -204,7 +204,7 @@ def send_alert(s, it, g, price, total, pct, ts):
         if r.ok:
             return True
         log("sendPhoto(url) KO:", r.text[:150])
-        try:  # plan B : on télécharge l'image et on l'upload nous-mêmes
+        try:
             img = (s or rq).get(photo, timeout=25).content
             r = tg("sendPhoto",
                    data={"chat_id": CHAT, "caption": cap, "parse_mode": "HTML",
@@ -234,7 +234,9 @@ def cycle(s, st):
     for g in config.SEARCHES:
         for q in g["queries"]:
             try:
-                for it in fetch(s, q):
+                raw = fetch(s, q)
+                log(f"fetch '{q}' -> {len(raw)} items")
+                for it in raw:
                     items[str(it.get("id"))] = it
             except Blocked:
                 raise
@@ -249,6 +251,7 @@ def cycle(s, st):
         g = match_group(it)
         price = money(it.get("price"))
         ts = item_ts(it)
+        age_min = round((now - ts) / 60) if ts else None
         ok = (
             g and price is not None
             and config.MIN_PRICE <= price <= config.MAX_PRICE
@@ -256,6 +259,8 @@ def cycle(s, st):
             and (ts is None or now - ts <= config.MAX_AGE_MIN * 60)
         )
         if not ok:
+            log(f"SKIP {iid} | group={g and g['name']} price={price} "
+                f"size={it.get('size_title')} age={age_min}min")
             seen[iid] = now
             continue
         total = money(it.get("total_item_price"))

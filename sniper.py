@@ -16,8 +16,8 @@ import config
 
 BASE = "https://www.vinted.fr"
 API = BASE + "/api/v2/catalog/items"
-TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-CHAT = os.environ.get("TELEGRAM_CHAT_ID", "")
+TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN") or "COLLE_TON_TOKEN_ICI"
+CHAT = os.environ.get("TELEGRAM_CHAT_ID") or "COLLE_TON_CHAT_ID_ICI"
 PROXY = os.environ.get("PROXY_URL") or None
 STATE_FILE = Path(os.environ.get("STATE_FILE", "state/seen.json"))
 RUN_SECONDS = int(os.environ.get("RUN_SECONDS", "240"))

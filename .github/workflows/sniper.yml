@@ -28,6 +28,17 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Installer et démarrer Tor
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y tor
+          sudo service tor start
+          for i in $(seq 1 10); do
+            nc -z 127.0.0.1 9050 && break
+            sleep 1
+          done
+          nc -z 127.0.0.1 9050 || (echo "Tor SOCKS port not up" && exit 1)
+
       - name: Restaurer les annonces déjà vues
         uses: actions/cache/restore@v4
         with:
@@ -40,7 +51,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PROXY_URL: ${{ secrets.PROXY_URL }}
+          PROXY_URL: ${{ secrets.PROXY_URL || 'socks5h://127.0.0.1:9050' }}
           RUN_SECONDS: "240"
           LOOP_EVERY: "30"
 
@@ -49,4 +60,3 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: state
-          key: seen-${{ github.run_id }}
